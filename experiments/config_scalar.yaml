@@ -1,0 +1,32 @@
+experiment:
+  name: scalar_quantization
+  seed: 0
+
+training:
+  steps: 600
+  learning_rate: 0.0003
+  weight_decay: 0.0
+  log_every: 100
+
+model:
+  name: tiny_shakespeare
+  context: 256
+  batch_size: 64
+  dimension: 256
+  layers: 4
+  heads: 4
+
+quantization:
+  family: scalar
+  methods:
+    - int8
+    - nf4
+    - fp4
+
+evaluation:
+  save_initial_loss: true
+  save_training_curve: true
+
+output:
+  csv: results/scalar/scalar_results.csv
+  curves: results/curves/

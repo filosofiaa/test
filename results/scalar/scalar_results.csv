@@ -1,0 +1,5 @@
+method,bits_per_parameter,val_loss,quantized_layers
+fp32,32,1.4936531841754914,0
+int8,8,1.493896484375,25
+nf4,4,1.498291015625,25
+fp4,4,1.5039794921875,25
