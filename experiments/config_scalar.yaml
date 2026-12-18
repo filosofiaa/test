@@ -29,4 +29,4 @@ evaluation:
 
 output:
   csv: results/scalar/scalar_results.csv
-  curves: results/curves/
+  curves: results/curves/scalar

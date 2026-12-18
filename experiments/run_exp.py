@@ -1,5 +1,6 @@
 
 import os
+import sys
 import csv
 import yaml
 import random
@@ -8,6 +9,37 @@ import torch
 import copy
 import math
 import matplotlib.pyplot as plt
+from pathlib import Path
+
+# Raíz del repositorio: carpeta que contiene examples/, experiments/ y results/
+ROOT_DIR = Path(__file__).resolve().parents[1]
+
+# Permitir importar módulos desde la raíz y desde experiments/
+sys.path.insert(0, str(ROOT_DIR))
+sys.path.insert(0, str(ROOT_DIR / "experiments"))
+
+from examples.common_seq import (
+    DEVICE,
+    tiny_shakespeare,
+    CharLM,
+    lm_eval,
+    lm_batch,
+    cosine
+)
+
+from scalar_quantization import (
+    quantize_scalar_model,
+    count_quantized_layers
+)
+
+from vector_quantization import (
+    quantize_kmeans_ptq,
+    prepare_kmeans_qat,
+    prepare_emeans_dynamic,
+    prepare_softlloyd,
+    prepare_softlloyd_qat,
+    train_vector_qat
+)
 
 from examples.common_seq import (
     DEVICE,
@@ -378,6 +410,11 @@ def run_vector(model, cfg, train_ids, val_ids, ctx, curves_dir):
 
 def main(config_path):
 
+    config_path = Path(config_path)
+
+    if not config_path.is_absolute():
+        config_path = ROOT_DIR / config_path
+
     with open(config_path, "r") as f:
         cfg = yaml.safe_load(f)
 
@@ -387,8 +424,10 @@ def main(config_path):
     ctx = model_cfg["context"]
 
     output_cfg = cfg["output"]
-    csv_path = output_cfg["csv"]
-    curves_dir = output_cfg["curves"]
+    csv_path = ROOT_DIR / output_cfg["csv"]
+    curves_dir = ROOT_DIR / output_cfg["curves"]
+    csv_path = str(csv_path)
+    curves_dir = str(curves_dir)
 
     os.makedirs(os.path.dirname(csv_path), exist_ok=True)
     os.makedirs(curves_dir, exist_ok=True)
@@ -402,8 +441,7 @@ def main(config_path):
         heads=model_cfg["heads"]
     ).to(DEVICE)
 
-    checkpoint = "examples/out/charlm_fp32.pth"
-
+    checkpoint = ROOT_DIR / "examples" / "out" / "charlm_fp32.pth"
     state = torch.load(
         checkpoint,
         map_location=DEVICE,

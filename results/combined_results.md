@@ -4,10 +4,8 @@
 | Escalar    | INT8                    | 8                  | No  | 0     | No      | 1.493896484375     |
 | Escalar    | INT4 NF4                | 4                  | No  | 0     | No      | 1.498291015625     |
 | Escalar    | INT4 FP4                | 4                  | No  | 0     | No      | 1.5039794921875    |
-| Escalar    | FLOAT4                  | 4                  | No  | 0     | No      | —                  |
-| Escalar    | FLOAT8                  | 8                  | No  | 0     | No      | —                  |
-| Vectorial  | K-means PTQ             | 2                  | No  | 0     | Sí      | 1.6493457555770874 |
-| Vectorial  | K-means QAT             | 2                  | Sí  | 600   | Sí      | 1.4893612951040267 |
+| Vectorial  | K-means PTQ             | 2                  | No  | 0     | Sí      | 1.6493989139795304 |
+| Vectorial  | K-means QAT             | 2                  | Sí  | 600   | Sí      | 1.490976595878601  |
 | Vectorial  | E-means PTQ             | 2                  | No  | 0     | No      | 1.6320576608180999 |
 | Vectorial  | E-means QAT             | 2                  | Sí  | 600   | No      | 1.491351929306984  |
 | Vectorial  | Soft-Lloyd PTQ (8 bits) | 8                  | No  | 0     | No      | 1.493836224079132  |

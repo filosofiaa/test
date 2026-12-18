@@ -1,1 +1,16 @@
+# Datos locales
 examples/data/
+
+# Archivos temporales de Python
+__pycache__/
+*.py[cod]
+
+# Archivos temporales de Condor
+.condor/
+
+# Entornos virtuales
+.venv/
+venv/
+
+# Configuración local de VS Code
+.vscode/

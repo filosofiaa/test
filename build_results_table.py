@@ -20,8 +20,6 @@ experiments = [
     ("Escalar", "INT8", 8, "No", 0, "No", "int8"),
     ("Escalar", "INT4 NF4", 4, "No", 0, "No", "nf4"),
     ("Escalar", "INT4 FP4", 4, "No", 0, "No", "fp4"),
-    ("Escalar", "FLOAT4", 4, "No", 0, "No", "float4"),
-    ("Escalar", "FLOAT8", 8, "No", 0, "No", "float8"),
 
     # K-means
     ("Vectorial", "K-means PTQ", 2, "No", 0, "Sí", "kmeans_ptq"),
