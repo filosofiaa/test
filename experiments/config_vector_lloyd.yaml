@@ -1,0 +1,39 @@
+experiment:
+  name: vector_quantization
+  seed: 0
+training:
+  steps: 600
+  learning_rate: 0.0003
+  weight_decay: 0.0
+  log_every: 100
+model:
+  name: tiny_shakespeare
+  context: 256
+  batch_size: 64
+  dimension: 256
+  layers: 4
+  heads: 4
+quantization:
+  family: vector
+  methods:
+  - vq_lloyd_qat
+  - softvq_lloyd_qat
+  - softvq_lloyd_annealing
+  vector:
+    d: 2
+    K: 16
+    nepochs: 5
+    bits:
+    - 8
+    - 7
+    - 6
+    - 5
+    - 4
+    - 3
+    - 2
+evaluation:
+  save_initial_loss: false
+  save_training_curve: true
+output:
+  csv: results/vector/vector_lloyd_new.csv
+  curves: results/curves/vector

@@ -7,20 +7,36 @@ ROOT_DIR = Path(__file__).resolve().parent
 
 files = [
     ROOT_DIR / "results/scalar/scalar_results.csv",
-    ROOT_DIR / "results/vector/vector_results.csv"
+    ROOT_DIR / "results/vector/vector_results.csv",
+    ROOT_DIR / "results/vector/vector_lloyd_new.csv"
 ]
-
+MAX_VAL_LOSS = 1.7
 results = []
 
 for file in files:
+    if not file.exists():
+        print(f"Archivo no encontrado: {file}")
+        continue
+
     with open(file, newline="") as f:
         reader = csv.DictReader(f)
 
         for row in reader:
+            loss = row["val_loss"]
+
+            if not loss or loss == "—":
+                continue
+
+            val_loss = float(loss)
+
+            if val_loss > MAX_VAL_LOSS:
+                print(f"Excluido de la gráfica: {row['method']} (val_loss={val_loss:.4f})")
+                continue
+
             results.append({
                 "method": row["method"],
                 "bits_per_parameter": float(row["bits_per_parameter"]),
-                "val_loss": float(row["val_loss"])
+                "val_loss": val_loss
             })
 
 methods = {}
@@ -60,7 +76,7 @@ plt.legend(
     fontsize=8,
     title="Methods"
 )
-
+plt.ylim(1.45, MAX_VAL_LOSS)
 plt.tight_layout()
 
 output_path = ROOT_DIR / "results/combined_quantization.png"

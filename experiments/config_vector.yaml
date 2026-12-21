@@ -24,6 +24,9 @@ quantization:
     - kmeans_qat
     - emeans_ptq
     - emeans_qat
+    - vq_lloyd_qat
+    - softvq_lloyd_qat
+    - softvq_lloyd_annealing
     - softlloyd_ptq
     - softlloyd_qat
 

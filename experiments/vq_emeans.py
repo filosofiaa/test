@@ -28,6 +28,7 @@ import torch
 import torch.nn.functional as F
 import numpy as np
 from faiss.contrib.e_means import Emeans
+import faiss
 
 
 def groups(w, d):
@@ -51,6 +52,35 @@ def emeans(x, K, nepochs=5):
     return torch.as_tensor(centroids,dtype=x.dtype,device=x.device)
 
 @torch.no_grad()
+def lloyd(x, K, niter=25):
+    """
+    Inicialización del codebook mediante Generalized Lloyd
+    (algoritmo iterativo de asignación y actualización de centroides).
+    """
+    x_np = np.ascontiguousarray(
+        x.detach().cpu().numpy(),
+        dtype=np.float32
+    )
+
+    km = faiss.Kmeans(
+        x.shape[1],
+        K,
+        niter=niter,
+        nredo=1,
+        verbose=False,
+        seed=0
+    )
+    km.train(x_np)
+
+    centroids = km.centroids.reshape(K, x.shape[1])
+
+    return torch.as_tensor(
+        centroids,
+        dtype=x.dtype,
+        device=x.device
+    )
+
+@torch.no_grad()
 def assign(x, c, chunk=65536):
     """Index of the nearest codeword for every row of x."""
     out = []
@@ -70,7 +100,16 @@ def bits_per_weight(numel, K, d, codebook_bits=32):
 
 class VQLinear(torch.nn.Linear):
     """QAT usando también E-means"""
-    def __init__(self, module, d=2, K=16, mode="ste", tau=1.0, anchor_lambda=0.0, nepochs=5):
+    def __init__(
+    self,
+    module,
+    d=2,
+    K=16,
+    mode="ste",
+    tau=2.0,
+    anchor_lambda=0.0,
+    nepochs=5,
+    init="emeans"):
         torch.nn.Linear.__init__(self, module.in_features, module.out_features, bias=module.bias is not None,
                                  device=module.weight.device, dtype=module.weight.dtype)
         with torch.no_grad():
@@ -78,7 +117,14 @@ class VQLinear(torch.nn.Linear):
             if module.bias is not None:
                 self.bias.copy_(module.bias)
         self.d, self.K, self.mode, self.tau, self.anchor_lambda = d, K, mode, float(tau), float(anchor_lambda)
-        self.register_buffer("codebook", emeans(groups(self.weight.detach().float(), d), K, nepochs=nepochs))
+        x_init = groups(self.weight.detach().float(), d)
+        if init == "emeans":
+            codebook = emeans(x_init, K, nepochs=nepochs)
+        elif init == "lloyd":
+            codebook = lloyd(x_init, K)
+        else:
+            raise ValueError(f"Inicialización desconocida: {init}")
+        self.register_buffer("codebook", codebook)
         self.last_anchor = None
 
     @torch.no_grad()
@@ -115,14 +161,25 @@ class VQLinear(torch.nn.Linear):
         return super().extra_repr() + f", VQ d={self.d} K={self.K} mode={self.mode} tau={self.tau:g}"
 
 
-def emeans_wrap(model, d=2, K=16, nepochs=5, skip=(), **kw):
-    """Replace every nn.Linear (except names containing a skip substring) by an E-Means VQLinear.
-    Assignments are recomputed dynamically during each forward.
-    Returns the list of layers."""
+def emeans_wrap(
+    model,
+    d=2,
+    K=16,
+    nepochs=5,
+    skip=(),
+    init="emeans",
+    **kw
+):
+    """Sustituye las capas Linear por capas de cuantización vectorial."""
+
     layers = []
+
     for name, m in list(model.named_modules()):
-        if type(m) is torch.nn.Linear and not any(s in name for s in skip) and m.in_features % d == 0:
-            q = VQLinear(m, d=d, K=K, nepochs=nepochs, **kw)
+
+        if (type(m) is torch.nn.Linear
+            and not any(s in name for s in skip)
+            and m.in_features % d == 0):
+            q = VQLinear(m,d=d,K=K,nepochs=nepochs,init=init,**kw)
             parent = model
             path = name.split(".")
             for p in path[:-1]:
@@ -130,7 +187,6 @@ def emeans_wrap(model, d=2, K=16, nepochs=5, skip=(), **kw):
             setattr(parent, path[-1], q)
             layers.append(q)
     return layers
-
 
 def vq_anchor_loss(layers):
     """Sum of lambda*A over the VQ layers of the last forward (add it to the training loss)."""

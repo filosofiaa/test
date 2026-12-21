@@ -1,0 +1,5 @@
+method,bits_per_parameter,val_loss,quantized_layers
+fp32,32,1.4936531841754914,0
+vq_lloyd_qat,2,1.4882765114307404,25
+softvq_lloyd_qat,2,3.255471962690353,25
+softvq_lloyd_annealing,2,20.596997690200805,25

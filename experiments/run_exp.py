@@ -38,6 +38,7 @@ from vector_quantization import (
     prepare_emeans_dynamic,
     prepare_softlloyd,
     prepare_softlloyd_qat,
+    prepare_vq_lloyd,
     train_vector_qat
 )
 
@@ -325,6 +326,46 @@ def run_vector(model, cfg, train_ids, val_ids, ctx, curves_dir):
                 batch_size=cfg["model"]["batch_size"],
                 context=ctx,
                 seed=cfg["experiment"]["seed"]
+            )
+
+        elif method in (
+            "vq_lloyd_qat",
+            "softvq_lloyd_qat",
+            "softvq_lloyd_annealing"):
+
+            if method == "vq_lloyd_qat":
+                mode = "ste"
+            else:
+                mode = "soft"
+
+            model_q = prepare_vq_lloyd(
+                model,
+                d=d,
+                K=K,
+                mode=mode,
+                tau=2.0
+            )
+
+            curve = train_vector_qat(
+                model_q,
+                train_ids,
+                val_ids,
+                lm_batch,
+                lm_eval,
+                cosine,
+                DEVICE,
+                steps=training_cfg["steps"],
+                lr=training_cfg["learning_rate"],
+                weight_decay=training_cfg["weight_decay"],
+                log_every=training_cfg["log_every"],
+                batch_size=cfg["model"]["batch_size"],
+                context=ctx,
+                seed=cfg["experiment"]["seed"],
+                vq_annealing=(
+                    method == "softvq_lloyd_annealing"
+                ),
+                temp_start=2.0,
+                temp_end=40.0
             )
 
         elif method == "softlloyd_ptq":

@@ -60,9 +60,7 @@ def prepare_kmeans_qat(model, d=2, K=16):
 
 from vq_emeans import emeans_wrap, VQLinear
 
-
 def prepare_emeans_dynamic(model, d=2, K=16, nepochs=5):
-
     """
     E-means dinámico mediante FAISS.
 
@@ -70,41 +68,54 @@ def prepare_emeans_dynamic(model, d=2, K=16, nepochs=5):
     Las asignaciones se recalculan en cada forward.
     Los pesos se entrenan mediante STE durante QAT.
     """
-
     model_q = copy.deepcopy(model)
-
-    emeans_wrap(
-        model_q,
-        d=d,
-        K=K,
-        nepochs=nepochs,
-        mode="ste"
-    )
-
+    emeans_wrap(model_q,d=d,K=K,nepochs=nepochs,mode="ste")
     return model_q
 
-def prepare_softlloyd(model, bits=2, mode="soft"):
+def prepare_softlloyd(model, bits=4):
+    model_q = copy.deepcopy(model)
 
     model_q = VVTK_QModel(
-        copy.deepcopy(model),
+        model_q,
         b=bits,
         module_types=[nn.Linear],
         temp=2.0,
-        mode=mode
+        mode="hard"
     )
-
     model_q.calibrate_quant(method="lloyd")
-    model_q.eval() # aquí fuerza mode hard
+    model_q.eval()
 
     return model_q
 
-def prepare_softlloyd_qat(model, bits=2):
 
-    return prepare_softlloyd(
-        model,
-        bits=bits,
+def prepare_softlloyd_qat(model, bits=4):
+    model_q = copy.deepcopy(model)
+
+    model_q = VVTK_QModel(
+        model_q,
+        b=bits,
+        module_types=[nn.Linear],
+        temp=2.0,
         mode="soft"
     )
+    model_q.calibrate_quant(method="lloyd")
+
+    return model_q
+
+def prepare_vq_lloyd(model, d=2, K=16, mode="ste", tau=2.0):
+    """
+    VQ-Lloyd, Soft-VQ-Lloyd o Soft-VQ-Lloyd con annealing.
+    Codebook inicializado mediante Generalized Lloyd.
+    """
+    model_q = copy.deepcopy(model)
+    emeans_wrap(model_q, d=d,K=K,init="lloyd",mode=mode,tau=tau)
+    return model_q
+
+def update_vq_temperature(model, temperature):
+    """Actualiza la temperatura de todas las capas VQLinear."""
+    for module in model.modules():
+        if isinstance(module, VQLinear):
+            module.tau = float(temperature)
 
 
 # ============================================================
@@ -133,7 +144,8 @@ def train_vector_qat(
     seed=0,
     softlloyd=False,
     temp_start=2.0,
-    temp_end=40.0
+    temp_end=0.1,
+    vq_annealing=False
 ):
 
     optimizer = torch.optim.AdamW(
@@ -159,29 +171,27 @@ def train_vector_qat(
 
         # Annealing de temperatura para Soft-Lloyd
         if softlloyd:
-            temperature = temp_start * (
-                temp_end / temp_start
-            ) ** (step / max(steps - 1, 1))
-
+            temperature = temp_start * (temp_end / temp_start) ** (step / max(steps - 1, 1))
             model.update_temp(temperature)
+
+        if vq_annealing:
+            temperature = temp_start * (temp_end / temp_start) ** (step / max(steps - 1, 1))
+            update_vq_temperature(model, temperature)
 
         x, y = lm_batch(
             train_ids,
             batch_size,
             context,
-            generator
-        )
+            generator)
 
         with torch.autocast(
             "cuda",
             dtype=torch.bfloat16,
-            enabled=device.type == "cuda"
-        ):
+            enabled=device.type == "cuda"):
 
             loss = F.cross_entropy(
                 model(x).flatten(0, 1).float(),
-                y.flatten()
-            )
+                y.flatten())
 
         optimizer.zero_grad(set_to_none=True)
 
@@ -189,8 +199,7 @@ def train_vector_qat(
 
         nn.utils.clip_grad_norm_(
             model.parameters(),
-            1.0
-        )
+            1.0)
 
         optimizer.step()
         scheduler.step()
@@ -200,19 +209,16 @@ def train_vector_qat(
             val_loss = lm_eval(
                 model,
                 val_ids,
-                ctx=context
-            )
+                ctx=context)
 
             curve.append((step + 1, val_loss))
 
             print(
                 f"step {step + 1:4d}/{steps} "
                 f"train {loss.item():.3f} "
-                f"val {val_loss:.3f}"
-            )
+                f"val {val_loss:.3f}")
 
     return curve
-
 
 # ============================================================
 # CONTEO DE CAPAS CUANTIZADAS
